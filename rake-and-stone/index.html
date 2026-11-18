@@ -1,0 +1,743 @@
+<title>Rake &amp; Stone</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500&family=Zen+Old+Mincho:wght@600&display=swap">
+<style>
+/* Layout: one full-bleed raked-sand canvas; a quiet title top-left and a tool tray floating bottom-centre. */
+:root {
+  --sand: #d4c7ab;
+  --ink: #2a2823;
+  --ink-soft: #5f594e;
+  --panel: rgba(246, 242, 232, 0.86);
+  --line: rgba(42, 40, 35, 0.14);
+  --accent: #4b6639;
+  --on-accent: #f3f0e6;
+  --stone-hi: #a19c91;
+  --stone-lo: #37342f;
+  --moss: #5f7845;
+  --moss-dark: #3c4f2c;
+  --f-display: "Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  --f-ui: "Zen Kaku Gothic New", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sand: #7a8493; --ink: #e6e8ec; --ink-soft: #b3b8c2;
+    --panel: rgba(22, 25, 31, 0.82); --line: rgba(230, 232, 236, 0.14);
+    --accent: #a7c38c; --on-accent: #17200f;
+    --stone-hi: #74767d; --stone-lo: #18191d;
+    --moss: #435a38; --moss-dark: #2a3a23;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --sand: #7a8493; --ink: #e6e8ec; --ink-soft: #b3b8c2;
+  --panel: rgba(22, 25, 31, 0.82); --line: rgba(230, 232, 236, 0.14);
+  --accent: #a7c38c; --on-accent: #17200f;
+  --stone-hi: #74767d; --stone-lo: #18191d;
+  --moss: #435a38; --moss-dark: #2a3a23;
+  color-scheme: dark;
+}
+
+html, body { height: 100%; }
+body {
+  background: var(--sand);
+  color: var(--ink);
+  font-family: var(--f-ui);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#garden { position: fixed; inset: 0; isolation: isolate; touch-action: none; cursor: crosshair; }
+#garden.stone-tool { cursor: pointer; }
+#relief, #tint, #stones { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* The relief is drawn in grey around 50%; overlaying the sand colour turns it into lit sand in either theme. */
+#tint { background: var(--sand); mix-blend-mode: overlay; pointer-events: none; }
+#stones { pointer-events: none; transition: opacity 0.45s ease; }
+#stones.fading { opacity: 0; }
+
+.ui {
+  position: fixed; inset: 0; pointer-events: none;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: calc(16px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-bottom, 0px));
+}
+.head { display: grid; gap: 4px; max-width: 34ch; }
+.head h1 {
+  margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 22px; letter-spacing: 0.02em;
+  color: var(--ink); text-wrap: balance;
+}
+.head p, .head h1 { text-shadow: 0 0 8px var(--sand), 0 0 2px var(--sand); }
+.head .kind { margin: 0; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
+.head .hint { margin: 6px 0 0; font-size: 13px; line-height: 1.55; color: var(--ink-soft); transition: opacity 1.4s ease; }
+.head .hint.quiet { opacity: 0; }
+
+.tray {
+  pointer-events: auto; align-self: center; max-width: 100%;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+  padding: 6px; border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: opacity 0.5s ease;
+}
+.ui.dim .tray { opacity: 0.3; }
+.group { display: flex; align-items: center; gap: 2px; }
+.group + .group { border-left: 1px solid var(--line); padding-left: 6px; }
+.label { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); padding: 0 6px 0 4px; }
+button {
+  appearance: none; border: 0; background: transparent; color: var(--ink);
+  font: 500 13px/1 var(--f-ui); height: 36px; padding: 0 10px; border-radius: 9px;
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+}
+button svg { width: 18px; height: 18px; flex: none; }
+button.num { width: 34px; padding: 0; justify-content: center; font-variant-numeric: tabular-nums; }
+button:hover { background: var(--line); }
+button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: 0.4; cursor: default; background: transparent; }
+
+@media (max-width: 520px) {
+  .head h1 { font-size: 19px; }
+  .head .hint { font-size: 12.5px; }
+  .tray { gap: 4px; }
+  .group + .group { border-left: 0; padding-left: 0; }
+  button { padding: 0 8px; }
+  [data-tool] svg { display: none; }
+  button .txt-long { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .head .hint, .tray, #stones { transition: none; }
+}
+</style>
+
+<div id="garden" role="img" aria-label="A raked sand garden you can draw in">
+  <canvas id="relief"></canvas>
+  <div id="tint"></div>
+  <canvas id="stones"></canvas>
+</div>
+
+<div class="ui" id="ui">
+  <header class="head">
+    <p class="kind">Karesansui · dry garden</p>
+    <h1>Rake &amp; Stone</h1>
+    <p class="hint" id="hint">Drag to rake the sand. Pick Stone and tap to set one; tap a stone to lift it. There is no goal and nothing to finish.</p>
+  </header>
+
+  <nav class="tray" aria-label="Garden tools">
+    <div class="group" aria-label="Tool">
+      <button type="button" data-tool="rake" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2v11M4 13h16M5 13v6M9.7 13v6M14.3 13v6M19 13v6"/></svg>Rake
+      </button>
+      <button type="button" data-tool="smooth" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2v12M4 14h16v3H4z"/></svg>Smooth
+      </button>
+      <button type="button" data-tool="stone" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 16c-1.5-3 .5-7 4-8.5 3.8-1.6 8.6-.6 10 2.6 1.3 3-.6 6.6-4.6 7.6-3.6.9-8 .8-9.4-1.7z"/></svg>Stone
+      </button>
+    </div>
+    <div class="group" aria-label="Rake tines">
+      <span class="label">Tines</span>
+      <button type="button" class="num" data-tines="3" aria-pressed="false">3</button>
+      <button type="button" class="num" data-tines="5" aria-pressed="true">5</button>
+      <button type="button" class="num" data-tines="7" aria-pressed="false">7</button>
+    </div>
+    <div class="group">
+      <button type="button" id="undo" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo
+      </button>
+      <button type="button" id="sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/></svg>Sound
+      </button>
+      <button type="button" id="reset">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 11h16M4 15h16M4 19h16"/></svg><span>Start<span class="txt-long"> over</span></span>
+      </button>
+    </div>
+  </nav>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- setup ----------
+  const garden = document.getElementById("garden");
+  const relief = document.getElementById("relief");
+  const stoneCv = document.getElementById("stones");
+  const ui = document.getElementById("ui");
+  const hint = document.getElementById("hint");
+  const rctx = relief.getContext("2d");
+  const sctx = stoneCv.getContext("2d");
+  const snap = document.createElement("canvas");
+  const snapCtx = snap.getContext("2d");
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const SPACING = 10;   // px between tines
+  const GROOVE = 4.2;   // groove width
+  const STORE_KEY = "rake-and-stone-v1";
+  const SOUND_KEY = "rake-and-stone-sound";
+
+  let W = 0, H = 0, DPR = 1;
+  let tool = "rake";
+  let tines = 5;
+  let stones = [];
+  let busy = false; // true while the whole garden is being re-raked
+
+  function store(get, key, value) {
+    try {
+      if (get) return localStorage.getItem(key);
+      if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value);
+    } catch (e) { return null; }
+    return null;
+  }
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Grain tile: grey noise around 50% so the overlay tint reads it as plain sand.
+  const grainTile = (() => {
+    const s = 256, c = document.createElement("canvas");
+    c.width = c.height = s;
+    const g = c.getContext("2d");
+    const img = g.createImageData(s, s);
+    for (let i = 0; i < s * s; i++) {
+      let v = 128 + (Math.random() - 0.5) * 20;
+      if (Math.random() < 0.035) v += (Math.random() - 0.5) * 60;
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+      img.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  })();
+  const patterns = new Map();
+  function grainFor(c) {
+    let p = patterns.get(c);
+    if (!p) {
+      p = c.createPattern(grainTile, "repeat");
+      if (p.setTransform && window.DOMMatrix) p.setTransform(new DOMMatrix().scale(1 / DPR));
+      patterns.set(c, p);
+    }
+    return p;
+  }
+
+  // ---------- drawing primitives ----------
+  function trace(c, p) {
+    if (p.length < 2) return;
+    c.moveTo(p[0][0], p[0][1]);
+    if (p.length === 2) { c.lineTo(p[1][0], p[1][1]); return; }
+    for (let i = 1; i < p.length - 1; i++) {
+      c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2);
+    }
+    const l = p[p.length - 1];
+    c.lineTo(l[0], l[1]);
+  }
+
+  // Light comes from the top left: the upper wall of a groove is in shade, the lower wall catches light.
+  function strokeGrooves(c, paths, cap) {
+    const o = GROOVE * 0.26;
+    const passes = [
+      [o, o, "rgba(255,255,255,0.42)", GROOVE * 0.75],
+      [-o, -o, "rgba(0,0,0,0.33)", GROOVE * 0.75],
+      [0, 0, "rgba(0,0,0,0.12)", GROOVE * 0.4],
+    ];
+    c.lineCap = cap; c.lineJoin = "round";
+    for (const [dx, dy, col, w] of passes) {
+      c.save();
+      c.translate(dx, dy);
+      c.strokeStyle = col; c.lineWidth = w;
+      c.beginPath();
+      for (const p of paths) trace(c, p);
+      c.stroke();
+      c.restore();
+    }
+  }
+
+  function smoothNormals(pts) {
+    const n = pts.length, K = 4, out = new Array(n);
+    let last = [0, 1];
+    for (let i = 0; i < n; i++) {
+      const a = pts[Math.max(0, i - K)], b = pts[Math.min(n - 1, i + K)];
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+      if (len > 0.001) last = [-dy / len, dx / len];
+      out[i] = last;
+    }
+    return out;
+  }
+
+  // One rake pass: flatten a band of sand, then cut the tine grooves.
+  function drawRake(c, pts, normals, nTines, bandW, cap) {
+    if (pts.length < 2) return;
+    c.save();
+    c.lineJoin = "round"; c.lineCap = cap;
+    c.strokeStyle = grainFor(c); c.lineWidth = bandW;
+    c.beginPath(); trace(c, pts); c.stroke();
+    if (nTines > 0) {
+      const paths = [];
+      for (let t = 0; t < nTines; t++) {
+        const off = (t - (nTines - 1) / 2) * SPACING;
+        paths.push(pts.map((p, i) => [p[0] + normals[i][0] * off, p[1] + normals[i][1] * off]));
+      }
+      strokeGrooves(c, paths, cap === "butt" ? "butt" : "round");
+    }
+    c.restore();
+  }
+
+  function layStraight(c, x0, x1) {
+    if (x1 <= x0) return;
+    c.save();
+    c.fillStyle = grainFor(c);
+    c.fillRect(x0, 0, x1 - x0, H);
+    const paths = [];
+    for (let y = 7; y < H + SPACING; y += SPACING) paths.push([[x0, y], [x1, y]]);
+    strokeGrooves(c, paths, "butt");
+    c.restore();
+  }
+
+  // ---------- canvas sizing ----------
+  function sizeCanvases(keep) {
+    const nw = window.innerWidth, nh = window.innerHeight;
+    const nd = Math.min(window.devicePixelRatio || 1, 2);
+    let old = null, oldW = W, oldH = H;
+    if (keep && relief.width) {
+      old = document.createElement("canvas");
+      old.width = relief.width; old.height = relief.height;
+      old.getContext("2d").drawImage(relief, 0, 0);
+    }
+    W = nw; H = nh; DPR = nd;
+    for (const c of [relief, stoneCv, snap]) { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
+    for (const c of [rctx, sctx, snapCtx]) c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    patterns.clear();
+    layStraight(rctx, 0, W);
+    if (old) rctx.drawImage(old, 0, 0, oldW, oldH);
+    drawStones();
+  }
+
+  // ---------- stones ----------
+  function blob(rng, r, n, amp) {
+    const ph = [rng() * 6.283, rng() * 6.283, rng() * 6.283];
+    const a = [amp + rng() * amp * 0.8, amp * 0.5 + rng() * amp * 0.5, amp * 0.3];
+    const squash = 0.7 + rng() * 0.22, rot = rng() * Math.PI;
+    const cr = Math.cos(rot), sr = Math.sin(rot), pts = [];
+    for (let k = 0; k < n; k++) {
+      const t = (k / n) * Math.PI * 2;
+      const rr = r * (1 + a[0] * Math.sin(2 * t + ph[0]) + a[1] * Math.sin(3 * t + ph[1]) + a[2] * Math.sin(5 * t + ph[2]));
+      const x = Math.cos(t) * rr, y = Math.sin(t) * rr * squash;
+      pts.push([x * cr - y * sr, x * sr + y * cr]);
+    }
+    return pts;
+  }
+  function closedPath(c, pts) {
+    c.beginPath();
+    const n = pts.length;
+    const mid = (i) => [(pts[i][0] + pts[(i + 1) % n][0]) / 2, (pts[i][1] + pts[(i + 1) % n][1]) / 2];
+    const m0 = mid(n - 1);
+    c.moveTo(m0[0], m0[1]);
+    for (let i = 0; i < n; i++) { const m = mid(i); c.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]); }
+    c.closePath();
+  }
+
+  function colors() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (k) => cs.getPropertyValue(k).trim();
+    return { hi: v("--stone-hi"), lo: v("--stone-lo"), moss: v("--moss"), mossDark: v("--moss-dark") };
+  }
+
+  function drawStone(s, col) {
+    const rng = mulberry32(s.seed);
+    const shape = blob(rng, s.r, 28, 0.1);
+    const c = sctx;
+    if (s.moss) {
+      const m = blob(rng, s.r * 1.3, 24, 0.14);
+      c.save();
+      c.translate(s.x + s.r * 0.06, s.y + s.r * 0.14);
+      closedPath(c, m);
+      c.fillStyle = col.moss; c.globalAlpha = 0.92; c.fill();
+      c.clip();
+      for (let i = 0; i < s.r * 9; i++) {
+        const a = rng() * Math.PI * 2, d = Math.sqrt(rng()) * s.r * 1.45;
+        c.fillStyle = rng() < 0.6 ? col.mossDark : "rgba(255,255,255,0.16)";
+        c.beginPath(); c.arc(Math.cos(a) * d, Math.sin(a) * d, 0.7 + rng() * 1.3, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
+    }
+    c.save();
+    c.translate(s.x, s.y);
+    c.save();
+    c.shadowColor = "rgba(0,0,0,0.4)";
+    c.shadowBlur = (8 + s.r * 0.35) * DPR;
+    c.shadowOffsetX = 4 * DPR; c.shadowOffsetY = 6 * DPR;
+    closedPath(c, shape); c.fillStyle = col.lo; c.fill();
+    c.restore();
+    const g = c.createRadialGradient(-s.r * 0.38, -s.r * 0.46, s.r * 0.08, 0, 0, s.r * 1.35);
+    g.addColorStop(0, col.hi); g.addColorStop(1, col.lo);
+    closedPath(c, shape); c.fillStyle = g; c.fill();
+    c.save();
+    closedPath(c, shape); c.clip();
+    for (let i = 0; i < s.r * 4; i++) {
+      c.fillStyle = rng() < 0.55 ? "rgba(0,0,0,0.2)" : "rgba(255,255,255,0.14)";
+      c.beginPath(); c.arc((rng() - 0.5) * s.r * 2.2, (rng() - 0.5) * s.r * 2.2, 0.4 + rng() * 0.9, 0, Math.PI * 2); c.fill();
+    }
+    c.strokeStyle = "rgba(255,255,255,0.1)"; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(-s.r, (rng() - 0.5) * s.r); c.quadraticCurveTo(0, (rng() - 0.5) * s.r, s.r, (rng() - 0.5) * s.r); c.stroke();
+    c.restore();
+    c.restore();
+  }
+
+  function drawStones() {
+    sctx.save();
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.clearRect(0, 0, stoneCv.width, stoneCv.height);
+    sctx.restore();
+    const col = colors();
+    for (const s of stones) drawStone(s, col);
+  }
+
+  function makeStone(x, y, r) {
+    const rng = Math.random;
+    return { x, y, r, seed: (rng() * 2 ** 31) | 0, moss: rng() < 0.55 };
+  }
+
+  // Concentric rings raked around a stone, drawn as one circular pass of a 4-tine rake.
+  function ringGeometry(s) {
+    const rings = 4, bandW = rings * SPACING + 2;
+    const R = s.r * 1.38 + bandW / 2;
+    const N = Math.max(96, Math.round(R * 1.4));
+    const pts = [], normals = [];
+    const start = Math.random() * Math.PI * 2;
+    for (let i = 0; i <= N; i++) {
+      const a = start + (i / N) * Math.PI * 2;
+      pts.push([s.x + Math.cos(a) * R, s.y + Math.sin(a) * R]);
+      normals.push([Math.cos(a), Math.sin(a)]);
+    }
+    return { pts, normals, rings, bandW };
+  }
+
+  function rakeRings(s, instant) {
+    const g = ringGeometry(s);
+    let done = 0;
+    const step = (t) => {
+      const k = Math.min(g.pts.length - 1, Math.round(t * (g.pts.length - 1)));
+      if (k <= done) return;
+      const slicePts = g.pts.slice(done, k + 1), sliceN = g.normals.slice(done, k + 1);
+      drawRake(rctx, slicePts, sliceN, g.rings, g.bandW, "butt");
+      if (stroke) drawRake(snapCtx, slicePts, sliceN, g.rings, g.bandW, "butt");
+      done = k;
+    };
+    if (instant || reduceMotion) step(1); else addAnim(1300, step, scheduleSave);
+  }
+
+  // ---------- animation loop ----------
+  const anims = [];
+  let rafId = 0, strokeDirty = false;
+  function addAnim(dur, step, done) { anims.push({ t0: performance.now(), dur, step, done }); kick(); }
+  function kick() { if (!rafId) rafId = requestAnimationFrame(frame); }
+  function frame(now) {
+    rafId = 0;
+    for (let i = anims.length - 1; i >= 0; i--) {
+      const a = anims[i];
+      const t = a.dur <= 0 ? 1 : Math.min(1, (now - a.t0) / a.dur);
+      a.step(t < 1 ? 1 - Math.pow(1 - t, 2.2) : 1);
+      if (t >= 1) { anims.splice(i, 1); if (a.done) a.done(); }
+    }
+    if (strokeDirty && stroke) { renderStroke(); strokeDirty = false; }
+    if (anims.length) kick();
+  }
+
+  // ---------- user strokes ----------
+  let stroke = null;
+  const LAZY = 5;
+
+  function beginStroke(x, y) {
+    snapCtx.save(); snapCtx.setTransform(1, 0, 0, 1, 0, 0);
+    snapCtx.clearRect(0, 0, snap.width, snap.height);
+    snapCtx.drawImage(relief, 0, 0);
+    snapCtx.restore();
+    const smooth = tool === "smooth";
+    stroke = {
+      pts: [[x, y]], bx: x, by: y,
+      tines: smooth ? 0 : tines,
+      bandW: smooth ? 58 : tines * SPACING + 1,
+      cap: smooth ? "round" : "butt",
+      moved: false,
+    };
+  }
+
+  function feed(x, y) {
+    const s = stroke;
+    const dx = x - s.bx, dy = y - s.by, d = Math.hypot(dx, dy);
+    if (d <= LAZY) return;
+    s.bx += (dx * (d - LAZY)) / d; s.by += (dy * (d - LAZY)) / d;
+    const l = s.pts[s.pts.length - 1];
+    if (Math.hypot(s.bx - l[0], s.by - l[1]) >= 2.5) {
+      s.pts.push([s.bx, s.by]);
+      s.moved = true;
+      strokeDirty = true; kick();
+    }
+  }
+
+  function renderStroke() {
+    rctx.save(); rctx.setTransform(1, 0, 0, 1, 0, 0);
+    rctx.drawImage(snap, 0, 0);
+    rctx.restore();
+    const s = stroke;
+    drawRake(rctx, s.pts, smoothNormals(s.pts), s.tines, s.bandW, s.cap);
+    // Very long strokes: bake what is drawn and carry on from the tail, so each frame stays cheap.
+    if (s.pts.length > 1200) {
+      snapCtx.save(); snapCtx.setTransform(1, 0, 0, 1, 0, 0);
+      snapCtx.drawImage(relief, 0, 0);
+      snapCtx.restore();
+      s.pts = s.pts.slice(-2);
+    }
+  }
+
+  function endStroke() {
+    if (!stroke) return;
+    if (strokeDirty) renderStroke();
+    const moved = stroke.moved;
+    stroke = null; strokeDirty = false;
+    if (!moved) dropUndo(); else scheduleSave();
+  }
+
+  // ---------- undo ----------
+  const undoStack = [];
+  const undoBtn = document.getElementById("undo");
+  function pushUndo() {
+    const c = document.createElement("canvas");
+    c.width = relief.width; c.height = relief.height;
+    c.getContext("2d").drawImage(relief, 0, 0);
+    undoStack.push({ img: c, w: W, h: H, stones: JSON.stringify(stones) });
+    if (undoStack.length > 6) undoStack.shift();
+    undoBtn.disabled = false;
+  }
+  function dropUndo() { undoStack.pop(); undoBtn.disabled = undoStack.length === 0; }
+  function undo() {
+    if (busy || stroke || !undoStack.length) return;
+    anims.length = 0;
+    const u = undoStack.pop();
+    layStraight(rctx, 0, W);
+    rctx.drawImage(u.img, 0, 0, u.w, u.h);
+    stones = JSON.parse(u.stones);
+    drawStones();
+    undoBtn.disabled = undoStack.length === 0;
+    scheduleSave();
+  }
+
+  // ---------- start over ----------
+  function startOver() {
+    if (busy || stroke) return;
+    anims.length = 0;
+    pushUndo();
+    busy = true;
+    stoneCv.classList.add("fading");
+    setTimeout(() => { stones = []; drawStones(); stoneCv.classList.remove("fading"); }, reduceMotion ? 0 : 460);
+    let x = 0;
+    addAnim(reduceMotion ? 0 : 2600, (t) => {
+      const nx = Math.ceil(t * W);
+      layStraight(rctx, x, nx);
+      x = nx;
+    }, () => { busy = false; scheduleSave(); });
+  }
+
+  // ---------- sound ----------
+  let audio = null;
+  let soundOn = store(true, SOUND_KEY) === "on";
+  const soundBtn = document.getElementById("sound");
+  soundBtn.setAttribute("aria-pressed", String(soundOn));
+
+  function ensureAudio() {
+    if (!soundOn) return null;
+    if (audio) { if (audio.ac.state === "suspended") audio.ac.resume().catch(() => {}); return audio; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      const ac = new AC();
+      const len = ac.sampleRate * 2;
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      let brown = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        brown = (brown + 0.04 * w) / 1.04;
+        d[i] = w * 0.35 + brown * 2.5 + (Math.random() < 0.003 ? (Math.random() * 2 - 1) * 1.6 : 0);
+      }
+      const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+      const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1100; bp.Q.value = 0.55;
+      const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3800;
+      const gain = ac.createGain(); gain.gain.value = 0;
+      src.connect(bp); bp.connect(lp); lp.connect(gain); gain.connect(ac.destination);
+      src.start();
+      audio = { ac, gain, bp };
+      return audio;
+    } catch (e) { return null; }
+  }
+  function scrape(speed) {
+    if (!audio || !soundOn) return;
+    const t = audio.ac.currentTime;
+    const width = stroke ? (stroke.tines || 6) / 7 : 1;
+    audio.gain.gain.setTargetAtTime(Math.min(0.32, speed * 0.16) * (0.6 + 0.4 * width), t, 0.05);
+    audio.bp.frequency.setTargetAtTime(800 + Math.min(speed, 3) * 450, t, 0.08);
+  }
+  function hush() { if (audio) audio.gain.gain.setTargetAtTime(0, audio.ac.currentTime, 0.09); }
+  function thock() {
+    const a = ensureAudio();
+    if (!a) return;
+    const { ac } = a, t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.2);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.45, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.35);
+  }
+  soundBtn.addEventListener("click", () => {
+    soundOn = !soundOn;
+    soundBtn.setAttribute("aria-pressed", String(soundOn));
+    store(false, SOUND_KEY, soundOn ? "on" : "off");
+    if (soundOn) ensureAudio(); else hush();
+  });
+
+  // ---------- persistence ----------
+  let saveTimer = 0;
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (stroke || anims.length) { scheduleSave(); return; }
+      try {
+        const data = { w: W, h: H, img: relief.toDataURL("image/jpeg", 0.85), stones };
+        localStorage.setItem(STORE_KEY, JSON.stringify(data));
+      } catch (e) { /* storage full or blocked: the garden simply won't be remembered */ }
+    }, 900);
+  }
+  function restore() {
+    let data = null;
+    try { data = JSON.parse(store(true, STORE_KEY) || "null"); } catch (e) { data = null; }
+    if (!data || !data.img) return false;
+    stones = Array.isArray(data.stones) ? data.stones : [];
+    drawStones();
+    const img = new Image();
+    img.onload = () => { if (!stroke) rctx.drawImage(img, 0, 0, data.w, data.h); };
+    img.src = data.img;
+    return true;
+  }
+
+  // ---------- first garden ----------
+  function seedGarden() {
+    const k = Math.max(0.7, Math.min(1.15, Math.min(W, H) / 760));
+    const narrow = W < 640;
+    const spots = narrow
+      ? [[0.66, 0.40, 30], [0.80, 0.47, 17], [0.30, 0.66, 23]]
+      : [[0.64, 0.38, 34], [0.73, 0.46, 19], [0.30, 0.64, 25]];
+    stones = spots.map(([fx, fy, r]) => makeStone(W * fx, H * fy, r * k));
+    stones[0].moss = true; stones[1].moss = false; stones[2].moss = true;
+    for (const s of stones) rakeRings(s, true);
+    drawStones();
+  }
+
+  // ---------- input ----------
+  let activePointer = null, down = null, lastMove = null, quieted = false;
+
+  function quietHint() { if (!quieted) { quieted = true; hint.classList.add("quiet"); } }
+
+  garden.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (busy || activePointer !== null) return;
+    activePointer = e.pointerId;
+    try { garden.setPointerCapture(e.pointerId); } catch (err) {}
+    ensureAudio();
+    down = { x: e.clientX, y: e.clientY, t: performance.now() };
+    lastMove = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    if (tool === "stone") return;
+    pushUndo();
+    beginStroke(e.clientX, e.clientY);
+    ui.classList.add("dim");
+    quietHint();
+  });
+
+  garden.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== activePointer || !stroke) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    if (evs.length) for (const ev of evs) feed(ev.clientX, ev.clientY); else feed(e.clientX, e.clientY);
+    const dt = Math.max(1, e.timeStamp - lastMove.t);
+    scrape(Math.hypot(e.clientX - lastMove.x, e.clientY - lastMove.y) / dt);
+    lastMove = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+  });
+
+  function release(e) {
+    if (e.pointerId !== activePointer) return;
+    activePointer = null;
+    ui.classList.remove("dim");
+    hush();
+    if (tool === "stone" && down && e.type === "pointerup") {
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12) tapStone(e.clientX, e.clientY);
+    } else endStroke();
+    down = null;
+  }
+  garden.addEventListener("pointerup", release);
+  garden.addEventListener("pointercancel", release);
+
+  function tapStone(x, y) {
+    quietHint();
+    const hit = stones.findIndex((s) => Math.hypot(s.x - x, s.y - y) < s.r * 1.15);
+    pushUndo();
+    if (hit >= 0) {
+      stones.splice(hit, 1);
+      drawStones();
+      scheduleSave();
+      return;
+    }
+    const k = Math.max(0.75, Math.min(1.1, Math.min(W, H) / 760));
+    const s = makeStone(x, y, (14 + Math.random() * 22) * k);
+    stones.push(s);
+    drawStones();
+    thock();
+    rakeRings(s, false);
+  }
+
+  // ---------- controls ----------
+  const toolBtns = [...document.querySelectorAll("[data-tool]")];
+  const tineBtns = [...document.querySelectorAll("[data-tines]")];
+  function setTool(t) {
+    tool = t;
+    for (const b of toolBtns) b.setAttribute("aria-pressed", String(b.dataset.tool === t));
+    garden.classList.toggle("stone-tool", t === "stone");
+  }
+  for (const b of toolBtns) b.addEventListener("click", () => setTool(b.dataset.tool));
+  for (const b of tineBtns) b.addEventListener("click", () => {
+    tines = Number(b.dataset.tines);
+    setTool("rake");
+    for (const o of tineBtns) o.setAttribute("aria-pressed", String(o === b));
+  });
+  undoBtn.addEventListener("click", undo);
+  document.getElementById("reset").addEventListener("click", startOver);
+  window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+  });
+
+  // Recolour stones when the theme flips; the sand recolours itself through the overlay tint.
+  new MutationObserver(drawStones).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawStones);
+
+  let resizeTimer = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (window.innerWidth === W && window.innerHeight === H) return;
+      if (stroke) endStroke();
+      anims.length = 0;
+      busy = false;
+      sizeCanvases(true);
+      scheduleSave();
+    }, 160);
+  });
+
+  // ---------- boot ----------
+  sizeCanvases(false);
+  if (!restore()) seedGarden();
+})();
+</script>
