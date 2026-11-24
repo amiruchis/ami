@@ -1,0 +1,913 @@
+<title>Sugar Free</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one mobile-first column; streak hero, two big actions, then calendar, insights, reasons, label decoder. SOS and slip open as bottom sheets. */
+:root {
+  --bg: #F2F4F8; --surface: #FFFFFF; --ink: #141B2D; --muted: #5B6478; --line: #DDE2EC;
+  --accent: #2A47D4; --accent-ink: #FFFFFF; --accent-soft: #E3E8FD;
+  --good: #1D7F54; --good-soft: #D9F0E4; --bad: #B8312F; --bad-soft: #F8DFDF; --warn: #9A5B00;
+  --scrim: rgba(14, 18, 32, .45);
+  --f-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E1220; --surface: #171C2E; --ink: #E8EBF4; --muted: #98A1B8; --line: #283048;
+  --accent: #8096FF; --accent-ink: #0E1220; --accent-soft: #1F2950;
+  --good: #4CC38A; --good-soft: #173528; --bad: #F0787A; --bad-soft: #3A1B1E; --warn: #E2A54A;
+  --scrim: rgba(0, 0, 0, .6); color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #0E1220; --surface: #171C2E; --ink: #E8EBF4; --muted: #98A1B8; --line: #283048;
+  --accent: #8096FF; --accent-ink: #0E1220; --accent-soft: #1F2950;
+  --good: #4CC38A; --good-soft: #173528; --bad: #F0787A; --bad-soft: #3A1B1E; --warn: #E2A54A;
+  --scrim: rgba(0, 0, 0, .6); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--f-body); }
+.wrap { max-width: 680px; margin: 0 auto; padding-block: 20px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 40px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 1.35rem; font-weight: 700; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: .85rem; }
+.eyebrow { font-size: .72rem; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+section { display: grid; gap: 14px; min-width: 0; }
+.sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Top bar */
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--f-display); font-weight: 800; font-size: 1.15rem; }
+.cube { width: 22px; height: 22px; position: relative; flex: none; }
+.cube::before { content: ""; position: absolute; inset: 3px; border: 2px solid var(--ink); border-radius: 4px; }
+.cube::after { content: ""; position: absolute; left: 1px; right: 1px; top: 50%; height: 2px; background: var(--bad); transform: rotate(-45deg); border-radius: 2px; }
+.status { font-size: .75rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.status i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); display: inline-block; }
+.status[data-s="account"] i { background: var(--good); }
+.status[data-s="memory"] i { background: var(--bad); }
+
+/* Hero */
+.hero { display: grid; gap: 18px; }
+.days { font-family: var(--f-display); font-weight: 800; font-size: clamp(4.5rem, 22vw, 8.5rem); line-height: .85; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.days small { font-size: .26em; letter-spacing: 0; font-weight: 700; margin-left: .3em; color: var(--muted); }
+.clock { font-family: var(--f-mono); font-size: 1.05rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.clock b { color: var(--ink); font-weight: 500; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.stat { background: var(--surface); padding: 12px 14px; display: grid; gap: 2px; min-width: 0; }
+.stat b { font-family: var(--f-display); font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; overflow-wrap: anywhere; }
+.stat span { font-size: .75rem; color: var(--muted); }
+@media (max-width: 520px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.actions { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; }
+button, .btn { font: inherit; cursor: pointer; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 12px 16px; font-weight: 600; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.sos { font-family: var(--f-display); font-size: 1.15rem; padding: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+.sos span { font-family: var(--f-body); font-weight: 500; font-size: .8rem; opacity: .85; }
+.ghost-bad { color: var(--bad); }
+.link { background: none; border: 0; padding: 4px 0; color: var(--accent); font-weight: 600; }
+
+/* Milestone */
+.ms { display: grid; gap: 10px; }
+.bar { height: 10px; background: var(--accent-soft); border-radius: 99px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .6s ease; }
+.ms-row { display: flex; justify-content: space-between; gap: 12px; font-size: .85rem; color: var(--muted); }
+.ms-note { padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 10px 10px 0; font-size: .92rem; }
+.ladder { display: flex; flex-wrap: wrap; gap: 6px; }
+.ladder span { font-size: .75rem; font-weight: 600; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ladder span.done { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* Calendar */
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal .dow { font-size: .7rem; text-align: center; color: var(--muted); font-weight: 600; }
+.day { aspect-ratio: 1; max-width: 100%; border-radius: 9px; display: grid; place-items: center; font-size: .8rem; font-variant-numeric: tabular-nums; color: var(--muted); border: 1px solid transparent; }
+.day.clean { background: var(--good-soft); color: var(--good); font-weight: 600; }
+.day.slip { background: var(--bad-soft); color: var(--bad); font-weight: 600; }
+.day.start { border: 1px dashed var(--muted); color: var(--ink); }
+.day.today { border: 2px solid var(--accent); color: var(--ink); font-weight: 700; }
+.day.today.slip { color: var(--bad); }
+.day.future, .day.none { opacity: .45; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .78rem; color: var(--muted); }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+/* Insights */
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.kpi { display: grid; gap: 0; }
+.kpi b { font-family: var(--f-display); font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi span { font-size: .78rem; color: var(--muted); }
+.hbars { display: grid; gap: 8px; }
+.hbar { display: grid; grid-template-columns: 110px minmax(0, 1fr) 28px; gap: 10px; align-items: center; font-size: .85rem; }
+.hbar .track { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.hbar .track i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.hbar .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.vbars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; align-items: end; height: 120px; }
+.vbar { display: grid; grid-template-rows: auto 1fr auto; height: 100%; gap: 4px; text-align: center; font-size: .72rem; color: var(--muted); }
+.vbar .col { display: flex; align-items: flex-end; background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat; }
+.vbar .col i { display: block; width: 100%; background: var(--accent); border-radius: 6px 6px 0 0; min-height: 0; }
+.vbar .col i.peak { background: var(--ink); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+@media (max-width: 560px) { .split { grid-template-columns: minmax(0, 1fr); } .hbar { grid-template-columns: 96px minmax(0, 1fr) 24px; } }
+.empty { padding: 16px; border: 1px dashed var(--line); border-radius: var(--r); color: var(--muted); font-size: .9rem; }
+.log { display: grid; gap: 0; border-top: 1px solid var(--line); }
+.log li { list-style: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .88rem; align-items: center; }
+.log ul { margin: 0; padding: 0; }
+.pill { font-size: .7rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: .05em; }
+.pill.ok { background: var(--good-soft); color: var(--good); }
+.pill.no { background: var(--bad-soft); color: var(--bad); }
+.log .when { color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.log .what { min-width: 0; overflow-wrap: anywhere; }
+
+/* Reasons & rules */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: grid; gap: 12px; }
+.reasons { margin: 0; padding: 0; display: grid; gap: 8px; }
+.reasons li { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; font-family: var(--f-display); font-size: 1.1rem; font-weight: 500; line-height: 1.35; }
+.reasons li span { overflow-wrap: anywhere; }
+.x { padding: 2px 8px; font-size: .8rem; border-radius: 8px; color: var(--muted); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.row > input { flex: 1 1 200px; min-width: 0; }
+input[type=text], input[type=number], input[type=datetime-local], textarea, select {
+  font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; min-width: 0; }
+label.f { display: grid; gap: 6px; font-size: .85rem; font-weight: 600; min-width: 0; }
+label.f .hint { font-weight: 400; color: var(--muted); font-size: .78rem; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 7px 12px; border-radius: 99px; font-size: .85rem; font-weight: 500; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* Decoder */
+.search { position: relative; }
+.names { display: grid; gap: 18px; }
+.group h3 { font-size: .95rem; margin-bottom: 8px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-size: .85rem; padding: 4px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); }
+.tag.note { border-style: dashed; }
+mark { background: var(--accent-soft); color: var(--ink); border-radius: 3px; }
+.fact { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.fact b { font-family: var(--f-display); font-size: 1.8rem; font-weight: 800; line-height: 1; }
+
+details.settings > summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
+details.settings > summary::-webkit-details-marker { display: none; }
+details.settings > summary::after { content: "+"; font-family: var(--f-mono); color: var(--muted); }
+details.settings[open] > summary::after { content: "–"; }
+details.settings .panel { margin-top: 10px; }
+.danger { color: var(--bad); border-color: var(--bad); background: transparent; }
+.danger.armed { background: var(--bad); color: var(--surface); }
+.err { color: var(--bad); font-size: .85rem; font-weight: 500; }
+
+/* Setup */
+.setup { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px; display: grid; gap: 18px; }
+.setup h1 { font-size: clamp(2rem, 8vw, 2.8rem); font-weight: 800; line-height: 1.02; letter-spacing: -0.03em; }
+
+/* Sheets */
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 40; display: grid; align-items: end; justify-items: center; }
+.sheet { background: var(--bg); width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto; border-radius: 22px 22px 0 0;
+  padding-block: 18px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 18px; animation: up .25s ease-out; }
+@keyframes up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sheet-head h2 { font-size: 1.5rem; }
+.breathe { display: grid; place-items: center; gap: 10px; padding: 8px 0; }
+.orb { width: 150px; height: 150px; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; position: relative; }
+.orb::before { content: ""; position: absolute; inset: 22px; border-radius: 50%; background: var(--accent); opacity: .9; animation: breath 10s ease-in-out infinite; }
+@keyframes breath { 0% { transform: scale(.55); } 40% { transform: scale(1); } 100% { transform: scale(.55); } }
+.orb span { position: relative; font-family: var(--f-mono); font-size: 1.6rem; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.cue { font-family: var(--f-display); font-size: 1.2rem; font-weight: 700; }
+.swaps { margin: 0; padding: 0; display: grid; gap: 6px; }
+.swaps li { list-style: none; }
+.swaps label { display: flex; gap: 10px; align-items: flex-start; font-size: .92rem; cursor: pointer; }
+.swaps input { margin-top: 4px; accent-color: var(--accent); }
+.remind { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
+.remind q { font-family: var(--f-display); font-size: 1.1rem; font-weight: 500; quotes: none; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+@media (max-width: 420px) { .two { grid-template-columns: minmax(0, 1fr); } .actions { grid-template-columns: minmax(0, 1fr); } }
+
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 600; font-size: .9rem; z-index: 60; max-width: calc(100% - 32px); }
+footer { font-size: .78rem; color: var(--muted); display: grid; gap: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .orb::before { animation: none; transform: scale(.8); }
+  .sheet { animation: none; }
+  .bar > i { transition: none; }
+}
+</style>
+
+<div class="wrap" id="app">
+  <header class="top">
+    <div class="brand"><span class="cube" aria-hidden="true"></span>Sugar Free</div>
+    <span class="status" id="status" data-s="local"><i></i><span id="statusText">Saved on this device</span></span>
+  </header>
+
+  <!-- Setup (first run) -->
+  <section class="setup" id="setup" hidden>
+    <div style="display:grid;gap:10px">
+      <span class="eyebrow">Day zero</span>
+      <h1>Start the clock on your last bite of sugar.</h1>
+      <p class="muted">Your streak counts up from the moment you last had sugar. If you slip, log it honestly; the app keeps your best run and learns what sets you off.</p>
+    </div>
+    <div class="grid2">
+      <label class="f" for="setupStart">Last time I had sugar
+        <input type="datetime-local" id="setupStart">
+      </label>
+      <label class="f" for="setupGrams">Added sugar per day, before quitting
+        <input type="number" id="setupGrams" min="0" max="1000" step="1" value="60" inputmode="numeric">
+        <span class="hint">grams. A 330 ml can of cola is about 35 g.</span>
+      </label>
+      <label class="f" for="setupSpend">Spent on sweets & drinks per day
+        <input type="number" id="setupSpend" min="0" max="10000" step="0.5" value="3" inputmode="decimal">
+      </label>
+      <label class="f" for="setupCur">Currency symbol
+        <input type="text" id="setupCur" maxlength="4" value="$">
+      </label>
+    </div>
+    <p class="err" id="setupErr" hidden></p>
+    <button class="primary sos" id="setupGo" type="button">Start my streak<span>You can change all of this later.</span></button>
+  </section>
+
+  <!-- Hero -->
+  <section class="hero" id="hero" hidden>
+    <div style="display:grid;gap:8px">
+      <span class="eyebrow">Sugar-free for</span>
+      <div class="days" id="days">0<small>days</small></div>
+      <div class="clock" id="clock"><b>00</b>h <b>00</b>m <b>00</b>s</div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="stBest">0</b><span>best streak, days</span></div>
+      <div class="stat"><b id="stClean">0</b><span>sugar-free days total</span></div>
+      <div class="stat"><b id="stCubes">0</b><span>sugar cubes skipped this streak</span></div>
+      <div class="stat"><b id="stMoney">0</b><span>saved this streak</span></div>
+    </div>
+    <div class="actions">
+      <button class="primary sos" id="openSos" type="button">Craving SOS<span>15 minutes to ride it out</span></button>
+      <button class="sos ghost-bad" id="openSlip" type="button">I had sugar<span>Log it and restart</span></button>
+    </div>
+  </section>
+
+  <!-- Milestone -->
+  <section id="msSec" hidden>
+    <div class="sec-head"><h2>Next milestone</h2><span class="muted small num" id="msLabel"></span></div>
+    <div class="ms">
+      <div class="bar"><i id="msBar" style="width:0%"></i></div>
+      <div class="ms-row"><span id="msLeft"></span><span id="msPct" class="num"></span></div>
+      <p class="ms-note" id="msNote"></p>
+      <div class="ladder" id="ladder"></div>
+    </div>
+  </section>
+
+  <!-- Calendar -->
+  <section id="calSec" hidden>
+    <div class="sec-head"><h2>Last five weeks</h2><span class="muted small" id="calSum"></span></div>
+    <div class="cal" id="cal"></div>
+    <div class="legend">
+      <span><i style="background:var(--good-soft);border:1px solid var(--good)"></i>Sugar-free</span>
+      <span><i style="background:var(--bad-soft);border:1px solid var(--bad)"></i>Had sugar</span>
+      <span><i style="border:1px dashed var(--muted)"></i>Day zero</span>
+      <span><i style="border:2px solid var(--accent)"></i>Today</span>
+    </div>
+  </section>
+
+  <!-- Insights -->
+  <section id="insSec" hidden>
+    <div class="sec-head"><h2>Your cravings</h2><button class="link" id="quickLog" type="button">Log a craving</button></div>
+    <div class="kpis">
+      <div class="kpi"><b id="kWeek">0</b><span>cravings, last 7 days</span></div>
+      <div class="kpi"><b id="kRate">–</b><span>resisted, all time</span></div>
+      <div class="kpi"><b id="kInt">–</b><span>average intensity /10</span></div>
+    </div>
+    <div id="insEmpty" class="empty">Every time you use Craving SOS, the craving lands here. After a few, you'll see which triggers and times of day are your weak spots.</div>
+    <div class="split" id="insCharts" hidden>
+      <div style="display:grid;gap:10px;min-width:0">
+        <span class="eyebrow">What sets you off</span>
+        <div class="hbars" id="trigBars"></div>
+      </div>
+      <div style="display:grid;gap:10px;min-width:0">
+        <span class="eyebrow">When cravings hit</span>
+        <div class="vbars" id="hourBars"></div>
+      </div>
+    </div>
+    <div class="log" id="logWrap" hidden><ul id="log"></ul></div>
+  </section>
+
+  <!-- Reasons & rules -->
+  <section id="whySec">
+    <div class="sec-head"><h2>Why I'm quitting</h2></div>
+    <div class="panel">
+      <ul class="reasons" id="reasons"></ul>
+      <p class="muted small" id="reasonsEmpty">Write the reasons in your own words. They show up in Craving SOS, when you need them most.</p>
+      <div class="row">
+        <input type="text" id="reasonIn" maxlength="140" placeholder="e.g. Stop the 3 pm crash at work" aria-label="New reason">
+        <button type="button" id="reasonAdd">Add</button>
+      </div>
+    </div>
+    <div style="display:grid;gap:8px">
+      <span class="eyebrow">What I'm cutting</span>
+      <div class="chips" id="cutting"></div>
+      <p class="muted small">Clear rules make slips obvious and stop the "does this count?" bargaining. Anything you leave unselected is allowed.</p>
+    </div>
+  </section>
+
+  <!-- Decoder -->
+  <section id="decSec">
+    <div class="sec-head"><h2>Sugar's other names</h2><span class="muted small num" id="decCount"></span></div>
+    <div class="fact"><b>4 g</b><span>is about one teaspoon or one sugar cube. On a US Nutrition Facts label, read the <strong>Includes … Added Sugars</strong> line. Ingredients are listed by weight, so three small sugars can outweigh the first ingredient.</span></div>
+    <input type="text" id="decQ" placeholder="Check an ingredient, e.g. maltose" aria-label="Search ingredient names">
+    <div class="names" id="names"></div>
+  </section>
+
+  <!-- Settings -->
+  <section id="setSec" hidden>
+    <details class="settings" id="settings">
+      <summary>Settings</summary>
+      <div class="panel">
+        <div class="grid2">
+          <label class="f" for="sStart">Streak start (last sugar before any slips)
+            <input type="datetime-local" id="sStart">
+          </label>
+          <label class="f" for="sGrams">Added sugar per day, before quitting
+            <input type="number" id="sGrams" min="0" max="1000" step="1" inputmode="numeric">
+            <span class="hint">grams</span>
+          </label>
+          <label class="f" for="sSpend">Spent per day
+            <input type="number" id="sSpend" min="0" max="10000" step="0.5" inputmode="decimal">
+          </label>
+          <label class="f" for="sCur">Currency symbol
+            <input type="text" id="sCur" maxlength="4">
+          </label>
+        </div>
+        <p class="err" id="sErr" hidden></p>
+        <div class="row">
+          <button type="button" class="primary" id="sSave">Save settings</button>
+          <button type="button" class="danger" id="sReset">Erase all data</button>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <footer>
+    <span>Not medical advice. If you have diabetes or take glucose-lowering medication, talk to your clinician before changing your diet.</span>
+    <span>Guideline for comparison: the WHO recommends keeping free sugars under 10% of daily energy, ideally under 5% (about 25 g).</span>
+  </footer>
+</div>
+
+<!-- SOS sheet -->
+<div class="scrim" id="sosScrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sosTitle">
+    <div class="sheet-head"><h2 id="sosTitle">Ride it out</h2><button type="button" class="x" id="sosClose" aria-label="Close">Close</button></div>
+    <p class="muted" id="sosLead">Cravings rise, peak and fade, usually within about 15 minutes. You don't have to fight it. Breathe with the circle and let it pass.</p>
+    <div class="breathe">
+      <div class="orb"><span id="sosTime">15:00</span></div>
+      <div class="cue" id="sosCue" aria-live="polite">Breathe in</div>
+      <button type="button" class="link" id="sosPause">Pause timer</button>
+    </div>
+    <div class="remind" id="sosReason" hidden><span class="eyebrow">You said</span><q id="sosReasonText"></q></div>
+    <div style="display:grid;gap:8px">
+      <span class="eyebrow">Do one of these now</span>
+      <ul class="swaps" id="swaps"></ul>
+    </div>
+    <div style="display:grid;gap:8px">
+      <label class="f" for="sosInt">How strong is it? <span class="hint num" id="sosIntV">6 / 10</span></label>
+      <input type="range" id="sosInt" min="1" max="10" value="6">
+    </div>
+    <div style="display:grid;gap:8px">
+      <span class="eyebrow">What set it off?</span>
+      <div class="chips" id="sosTrig"></div>
+    </div>
+    <div class="two">
+      <button type="button" class="primary" id="sosWin">It passed. Still sugar-free.</button>
+      <button type="button" class="ghost-bad" id="sosLose">I gave in</button>
+    </div>
+    <p class="muted small" id="sosLoseNote" hidden>Giving in logs a slip and restarts your streak. Your best streak and history stay.</p>
+  </div>
+</div>
+
+<!-- Slip sheet -->
+<div class="scrim" id="slipScrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="slipTitle">
+    <div class="sheet-head"><h2 id="slipTitle">Log a slip</h2><button type="button" class="x" id="slipClose" aria-label="Close">Close</button></div>
+    <p class="muted">One slip doesn't erase what you've built. Logging it honestly is how you find the pattern. Your streak restarts from this time.</p>
+    <label class="f" for="slipWhen">When
+      <input type="datetime-local" id="slipWhen">
+    </label>
+    <div style="display:grid;gap:8px">
+      <span class="eyebrow">What set it off?</span>
+      <div class="chips" id="slipTrig"></div>
+    </div>
+    <label class="f" for="slipNote">What did you have? <span class="hint">Optional</span>
+      <input type="text" id="slipNote" maxlength="120" placeholder="e.g. two biscuits with coffee">
+    </label>
+    <p class="err" id="slipErr" hidden></p>
+    <button type="button" class="primary" id="slipGo">Log slip and restart streak</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+  const DAY = 864e5, KEY = "sugar-free-v1";
+  const $ = (id) => document.getElementById(id);
+
+  const TRIGGERS = [
+    ["stress", "Stress"], ["bored", "Boredom"], ["tired", "Tired"], ["hungry", "Hungry"],
+    ["meal", "After a meal"], ["social", "Social"], ["saw", "Saw it"], ["mood", "Low mood"]
+  ];
+  const TRIG = Object.fromEntries(TRIGGERS);
+  const CUTS = [
+    ["sweets", "Sweets & desserts"], ["drinks", "Sugary drinks & juice"], ["coffee", "Sugar in coffee & tea"],
+    ["syrups", "Honey & syrups"], ["packaged", "Packaged food with added sugar"], ["dried", "Dried fruit"],
+    ["sweeteners", "Artificial sweeteners"], ["white", "White bread & pastries"]
+  ];
+  const MILESTONES = [
+    [1, "First 24 hours done. The hardest part is deciding, and you did."],
+    [3, "Cravings are often strongest in the first few days. Getting past day 3 means the steepest part is behind you."],
+    [7, "One week. Cravings tend to come less often now, but triggers like stress and habits still fire. Keep using SOS."],
+    [14, "Two weeks. This is where \"just one\" thinking shows up. Check your rules, not your mood."],
+    [30, "A month. Many people notice fruit, milk and plain foods taste sweeter as taste preferences adjust."],
+    [66, "In a well-known habit study, new behaviours took a median of 66 days to feel automatic. You're there."],
+    [100, "Triple digits. Sugar is now the exception your routine doesn't need."],
+    [180, "Six months. Look at your trigger chart: what used to set you off, and what still does?"],
+    [365, "One full year sugar-free."]
+  ];
+  const SWAPS = [
+    "Drink a full glass of water",
+    "Eat some protein: eggs, plain Greek yogurt, a handful of nuts",
+    "Brush your teeth or chew mint gum",
+    "Walk for 10 minutes, outside if you can",
+    "Make cinnamon, peppermint or rooibos tea",
+    "Leave the room where the food is",
+    "Message someone and tell them you're riding out a craving"
+  ];
+  const NAMES = [
+    ["Ends in -ose", ["sucrose", "glucose", "fructose", "dextrose", "maltose", "galactose", "lactose*", "crystalline fructose", "D-ribose"]],
+    ["Syrups", ["corn syrup", "high-fructose corn syrup", "glucose-fructose syrup", "fructose-glucose syrup", "glucose syrup", "isoglucose", "rice syrup", "brown rice syrup", "maple syrup", "agave nectar", "agave syrup", "golden syrup", "malt syrup", "barley malt syrup", "carob syrup", "date syrup", "sorghum syrup", "tapioca syrup", "oat syrup", "refiner's syrup", "invert sugar syrup", "buttered syrup"]],
+    ["Sugars by another name", ["cane sugar", "beet sugar", "brown sugar", "raw sugar", "coconut sugar", "palm sugar", "date sugar", "demerara", "muscovado", "turbinado", "panela", "rapadura", "jaggery", "icing sugar", "caster sugar", "confectioner's sugar", "invert sugar", "evaporated cane juice", "cane juice crystals", "dehydrated cane juice", "sucanat", "grape sugar", "castor sugar", "free-flowing brown sugar"]],
+    ["Hiding in plain sight", ["honey", "molasses", "treacle", "fruit juice concentrate", "apple juice concentrate", "grape juice concentrate", "fruit nectar", "concentrated grape must", "caramel", "barley malt", "diastatic malt", "malt extract", "yacon syrup", "dextrin*", "maltodextrin*"]]
+  ];
+  const NAME_NOTES = { "lactose*": "Natural in milk; only a concern when added", "dextrin*": "Starch-derived; not counted as sugar on labels", "maltodextrin*": "Not counted as sugar on labels, but digests much like it" };
+
+  // ---------- State ----------
+  const blank = () => ({ v: 1, start: null, slips: [], cravings: [], settings: { grams: 60, spend: 3, cur: "$" }, reasons: [], cutting: ["sweets", "drinks", "coffee"] });
+  const fin = (n, d) => (typeof n === "number" && isFinite(n) ? n : d);
+  function normalize(o) {
+    const b = blank();
+    if (!o || typeof o !== "object") return b;
+    b.start = typeof o.start === "number" && isFinite(o.start) ? o.start : null;
+    if (Array.isArray(o.slips)) b.slips = o.slips.filter(s => s && typeof s.t === "number").map(s => ({ t: s.t, trigger: TRIG[s.trigger] ? s.trigger : null, note: typeof s.note === "string" ? s.note.slice(0, 120) : "", ...(s.fromCraving ? { fromCraving: true } : {}) })).slice(-500);
+    if (Array.isArray(o.cravings)) b.cravings = o.cravings.filter(c => c && typeof c.t === "number").map(c => ({ t: c.t, intensity: Math.min(10, Math.max(1, Math.round(fin(c.intensity, 5)))), trigger: TRIG[c.trigger] ? c.trigger : null, outcome: c.outcome === "gave" ? "gave" : "resisted" })).slice(-2000);
+    const s = o.settings || {};
+    b.settings = { grams: Math.max(0, fin(s.grams, 60)), spend: Math.max(0, fin(s.spend, 3)), cur: typeof s.cur === "string" ? s.cur.slice(0, 4) : "$" };
+    if (Array.isArray(o.reasons)) b.reasons = o.reasons.filter(r => typeof r === "string" && r.trim()).map(r => r.slice(0, 140)).slice(0, 20);
+    if (Array.isArray(o.cutting)) b.cutting = o.cutting.filter(c => CUTS.some(([k]) => k === c));
+    return b;
+  }
+  let S = blank();
+
+  // ---------- Storage: account (db) when available, else this browser ----------
+  let lsOk = true;
+  function lsGet() { try { const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { lsOk = false; return null; } }
+  function lsSet() { try { localStorage.setItem(KEY, JSON.stringify(S)); lsOk = true; } catch (e) { lsOk = false; } }
+  const ls = lsGet();
+  if (ls) S = normalize(ls);
+  // probe write access
+  try { localStorage.setItem(KEY + ":probe", "1"); localStorage.removeItem(KEY + ":probe"); } catch (e) { lsOk = false; }
+
+  let dbRef = null, writing = false, dirty = false, retryTimer = 0, debounce = 0;
+  function setStatus() {
+    const el = $("status"), t = $("statusText");
+    if (dbRef) { el.dataset.s = "account"; t.textContent = "Synced to your account"; }
+    else if (lsOk) { el.dataset.s = "local"; t.textContent = "Saved on this device"; }
+    else { el.dataset.s = "memory"; t.textContent = "Not saved: storage blocked"; }
+  }
+  function scheduleDb() {
+    if (!dbRef) return;
+    dirty = true;
+    clearTimeout(debounce);
+    debounce = setTimeout(flush, 400);
+  }
+  async function flush() {
+    if (!dbRef || writing || !dirty || retryTimer) return;
+    writing = true; dirty = false;
+    try {
+      await dbRef.set(JSON.parse(JSON.stringify(S)));
+    } catch (e) {
+      const code = e && e.code;
+      if (code === "unavailable" || code === "resource_exhausted") {
+        dirty = true;
+        retryTimer = setTimeout(() => { retryTimer = 0; flush(); }, 1500 + Math.random() * 2000);
+      } else {
+        dbRef = null; setStatus();
+        toast(code === "quota_exceeded" ? "Account storage is full. Saving on this device only." : "Couldn't save to your account. Saving on this device only.");
+      }
+    } finally {
+      writing = false;
+      if (dirty && dbRef && !retryTimer) flush();
+    }
+  }
+  function commit() { lsSet(); scheduleDb(); setStatus(); render(); }
+
+  async function connect() {
+    const c = window.claude;
+    if (!c || typeof c.use !== "function") return;
+    let db, user;
+    try { [db, user] = await Promise.all([c.use("db"), c.use("user")]); } catch (e) { return; }
+    if (!db || !user) return;
+    let id = null;
+    try { id = await user.id(); } catch (e) { id = null; }
+    if (!id) return;
+    let ref;
+    try { ref = db.doc("data/users/" + id + "/state"); } catch (e) { return; }
+    let confirmed = false;
+    ref.onSnapshot((snap) => {
+      if (snap.metadata.hasPendingWrites) return;
+      if (snap.exists) {
+        dbRef = ref;
+        if (!writing && !dirty) { S = normalize(snap.data()); lsSet(); render(); }
+      } else if (!snap.metadata.fromCache && !confirmed) {
+        dbRef = ref;
+        if (S.start !== null || S.reasons.length || S.cravings.length) scheduleDb(); // move this device's data into the account
+      }
+      if (!snap.metadata.fromCache) confirmed = true;
+      setStatus();
+    }, () => { dbRef = null; setStatus(); });
+  }
+
+  // ---------- Helpers ----------
+  const pad = (n) => String(n).padStart(2, "0");
+  const toLocalInput = (ms) => { const d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+  const fromLocalInput = (v) => { if (!v) return NaN; const t = new Date(v).getTime(); return t; };
+  const dayKey = (ms) => { const d = new Date(ms); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+  const startOfDay = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const addDays = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); };
+  const fmtNum = (n, dp = 0) => n.toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const fmtWhen = (ms) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  function el(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    if (props) for (const k in props) {
+      if (k === "class") e.className = props[k];
+      else if (k === "text") e.textContent = props[k];
+      else if (k === "style") e.style.cssText = props[k];
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), props[k]);
+      else e.setAttribute(k, props[k]);
+    }
+    for (const k of kids) if (k != null) e.append(k);
+    return e;
+  }
+  let toastT = 0;
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200); }
+
+  // ---------- Derived ----------
+  function streakStart() { let s = S.start; for (const x of S.slips) if (x.t > s) s = x.t; return s; }
+  function bestStreak(now) {
+    const ev = [S.start, ...S.slips.map(s => s.t)].filter(t => t >= S.start).sort((a, b) => a - b);
+    let best = 0;
+    for (let i = 1; i < ev.length; i++) best = Math.max(best, ev[i] - ev[i - 1]);
+    best = Math.max(best, now - ev[ev.length - 1]);
+    return best;
+  }
+  function dayClass(dayMs, todayMs, slipDays) {
+    const startDay = startOfDay(S.start);
+    if (dayMs < startDay) return "none";
+    if (dayMs > todayMs) return "future";
+    const slip = slipDays.has(dayKey(dayMs));
+    if (dayMs === todayMs) return slip ? "today slip" : "today";
+    if (slip) return "slip";
+    if (dayMs === startDay) return "start";
+    return "clean";
+  }
+  function cleanDays(todayMs, slipDays) {
+    let n = 0;
+    for (let d = addDays(startOfDay(S.start), 1); d < todayMs; d = addDays(d, 1)) if (!slipDays.has(dayKey(d))) n++;
+    return n;
+  }
+
+  // ---------- Render ----------
+  function render() {
+    const started = S.start !== null;
+    $("setup").hidden = started;
+    for (const id of ["hero", "msSec", "calSec", "insSec", "setSec"]) $(id).hidden = !started;
+    if (!started) { if (!$("setupStart").value) $("setupStart").value = toLocalInput(Date.now()); }
+    else { renderMilestone(); renderCalendar(); renderInsights(); renderSettings(); tick(); }
+    renderReasons(); renderCutting();
+  }
+
+  function tick() {
+    if (S.start === null) return;
+    const now = Date.now();
+    const ms = Math.max(0, now - streakStart());
+    const d = Math.floor(ms / DAY), h = Math.floor(ms % DAY / 36e5), m = Math.floor(ms % 36e5 / 6e4), s = Math.floor(ms % 6e4 / 1e3);
+    const days = $("days");
+    days.firstChild.textContent = String(d);
+    days.lastChild.textContent = d === 1 ? "day" : "days";
+    const clock = $("clock").querySelectorAll("b");
+    clock[0].textContent = pad(h); clock[1].textContent = pad(m); clock[2].textContent = pad(s);
+    const fd = ms / DAY;
+    $("stBest").textContent = fmtNum(Math.floor(bestStreak(now) / DAY));
+    $("stCubes").textContent = fmtNum(Math.floor(fd * S.settings.grams / 4));
+    $("stMoney").textContent = S.settings.cur + fmtNum(fd * S.settings.spend, fd * S.settings.spend < 100 ? 2 : 0);
+  }
+
+  function renderMilestone() {
+    const days = (Date.now() - streakStart()) / DAY;
+    let idx = MILESTONES.findIndex(([n]) => days < n);
+    const ladder = $("ladder"); ladder.textContent = "";
+    for (const [n] of MILESTONES) ladder.append(el("span", { class: days >= n ? "done" : "", text: n === 365 ? "1 yr" : n + "d" }));
+    if (idx === -1) {
+      $("msLabel").textContent = "All milestones reached";
+      $("msBar").style.width = "100%"; $("msLeft").textContent = "Every milestone done."; $("msPct").textContent = "100%";
+      $("msNote").textContent = MILESTONES[MILESTONES.length - 1][1];
+      return;
+    }
+    const [target] = MILESTONES[idx];
+    const prev = idx > 0 ? MILESTONES[idx - 1][0] : 0;
+    const pct = Math.min(100, Math.max(0, (days - prev) / (target - prev) * 100));
+    $("msLabel").textContent = target === 365 ? "1 year" : target + (target === 1 ? " day" : " days");
+    $("msBar").style.width = pct.toFixed(1) + "%";
+    const left = (target - days) * DAY;
+    const ld = Math.floor(left / DAY), lh = Math.ceil(left % DAY / 36e5);
+    $("msLeft").textContent = ld > 0 ? ld + (ld === 1 ? " day " : " days ") + (lh ? lh + "h " : "") + "to go" : lh + (lh === 1 ? " hour" : " hours") + " to go";
+    $("msPct").textContent = Math.floor(pct) + "%";
+    $("msNote").textContent = idx > 0 ? "Reached: " + MILESTONES[idx - 1][1] : "Next up: " + MILESTONES[0][1].replace(/^First 24 hours done\. /, "Get through the first 24 hours. ");
+  }
+
+  function renderCalendar() {
+    const cal = $("cal"); cal.textContent = "";
+    const today = startOfDay(Date.now());
+    const slipDays = new Set(S.slips.map(s => dayKey(s.t)));
+    ["M", "T", "W", "T", "F", "S", "S"].forEach(d => cal.append(el("div", { class: "dow", text: d })));
+    const dow = (new Date(today).getDay() + 6) % 7; // Monday = 0
+    const first = addDays(today, -(dow + 28));
+    let clean = 0, slip = 0;
+    for (let i = 0; i < 35; i++) {
+      const d = addDays(first, i);
+      const cls = dayClass(d, today, slipDays);
+      if (cls === "clean") clean++;
+      if (cls.includes("slip")) slip++;
+      const date = new Date(d);
+      const label = date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) + ": " +
+        ({ clean: "sugar-free", slip: "had sugar", start: "day zero", today: "today", "today slip": "today, had sugar", future: "upcoming", none: "before you started" })[cls];
+      cal.append(el("div", { class: "day " + cls, text: String(date.getDate()), title: label, "aria-label": label }));
+    }
+    $("calSum").textContent = clean + " sugar-free · " + slip + " with sugar";
+    $("stClean").textContent = fmtNum(cleanDays(today, slipDays));
+  }
+
+  function renderInsights() {
+    const now = Date.now(), C = S.cravings;
+    $("kWeek").textContent = String(C.filter(c => c.t >= now - 7 * DAY).length);
+    $("kRate").textContent = C.length ? Math.round(C.filter(c => c.outcome === "resisted").length / C.length * 100) + "%" : "–";
+    $("kInt").textContent = C.length ? (C.reduce((a, c) => a + c.intensity, 0) / C.length).toFixed(1) : "–";
+    const any = C.length > 0 || S.slips.some(s => s.trigger);
+    $("insEmpty").hidden = any; $("insCharts").hidden = !any;
+    // triggers: cravings + slips not already logged via a "gave in" craving
+    const counts = {};
+    for (const c of C) if (c.trigger) counts[c.trigger] = (counts[c.trigger] || 0) + 1;
+    for (const s of S.slips) if (s.trigger && !s.fromCraving) counts[s.trigger] = (counts[s.trigger] || 0) + 1;
+    const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const tb = $("trigBars"); tb.textContent = "";
+    if (!rows.length) tb.append(el("p", { class: "muted small", text: "Tag a trigger when you log a craving to see this." }));
+    const max = rows.length ? rows[0][1] : 1;
+    for (const [k, n] of rows) tb.append(el("div", { class: "hbar" }, el("span", { text: TRIG[k] }), el("div", { class: "track" }, el("i", { style: "width:" + (n / max * 100) + "%" })), el("span", { class: "n", text: String(n) })));
+    // time of day, 4-hour buckets
+    const B = [["12–4am", 0], ["4–8am", 0], ["8am–12", 0], ["12–4pm", 0], ["4–8pm", 0], ["8pm–12", 0]];
+    for (const c of C) B[Math.floor(new Date(c.t).getHours() / 4)][1]++;
+    const bmax = Math.max(1, ...B.map(b => b[1]));
+    const peak = Math.max(...B.map(b => b[1]));
+    const hb = $("hourBars"); hb.textContent = "";
+    for (const [lab, n] of B) hb.append(el("div", { class: "vbar", title: n + " cravings, " + lab },
+      el("span", { class: "num", text: n ? String(n) : "" }),
+      el("div", { class: "col" }, el("i", { class: n && n === peak ? "peak" : "", style: "height:" + (n / bmax * 100) + "%" })),
+      el("span", { text: lab })));
+    // recent log: cravings + slips merged
+    const items = [...C.map(c => ({ t: c.t, kind: c.outcome, text: (TRIG[c.trigger] || "Craving") + " · " + c.intensity + "/10" })),
+      ...S.slips.filter(s => !s.fromCraving).map(s => ({ t: s.t, kind: "slip", text: [TRIG[s.trigger], s.note].filter(Boolean).join(" · ") || "Had sugar" }))]
+      .sort((a, b) => b.t - a.t).slice(0, 6);
+    const log = $("log"); log.textContent = "";
+    $("logWrap").hidden = !items.length;
+    for (const it of items) log.append(el("li", null,
+      el("span", { class: "pill " + (it.kind === "resisted" ? "ok" : "no"), text: it.kind === "resisted" ? "Beat it" : it.kind === "gave" ? "Gave in" : "Slip" }),
+      el("span", { class: "what", text: it.text }),
+      el("span", { class: "when", text: fmtWhen(it.t) })));
+  }
+
+  function renderReasons() {
+    const ul = $("reasons"); ul.textContent = "";
+    S.reasons.forEach((r, i) => ul.append(el("li", null, el("span", { text: r }),
+      el("button", { type: "button", class: "x", "aria-label": "Remove reason", text: "Remove", onclick: () => { S.reasons.splice(i, 1); commit(); } }))));
+    $("reasonsEmpty").hidden = S.reasons.length > 0;
+  }
+  function renderCutting() {
+    const box = $("cutting"); box.textContent = "";
+    for (const [k, lab] of CUTS) {
+      const on = S.cutting.includes(k);
+      box.append(el("button", { type: "button", class: "chip", "aria-pressed": String(on), text: lab, onclick: () => {
+        S.cutting = on ? S.cutting.filter(x => x !== k) : [...S.cutting, k]; commit();
+      } }));
+    }
+  }
+  function renderSettings() {
+    if ($("settings").open && document.activeElement && $("settings").contains(document.activeElement)) return; // don't clobber edits
+    $("sStart").value = toLocalInput(S.start);
+    $("sGrams").value = S.settings.grams;
+    $("sSpend").value = S.settings.spend;
+    $("sCur").value = S.settings.cur;
+  }
+
+  // ---------- Decoder ----------
+  function renderNames() {
+    const q = $("decQ").value.trim().toLowerCase();
+    const wrap = $("names"); wrap.textContent = "";
+    let shown = 0, total = 0;
+    for (const [group, list] of NAMES) {
+      total += list.length;
+      const hits = list.filter(n => !q || n.replace("*", "").includes(q));
+      if (!hits.length) continue;
+      shown += hits.length;
+      const tags = el("div", { class: "tags" });
+      for (const n of hits) {
+        const clean = n.replace("*", "");
+        const tag = el("span", { class: "tag" + (NAME_NOTES[n] ? " note" : ""), title: NAME_NOTES[n] || "Counts as added sugar" });
+        if (q) {
+          const i = clean.indexOf(q);
+          tag.append(clean.slice(0, i), el("mark", { text: clean.slice(i, i + q.length) }), clean.slice(i + q.length));
+        } else tag.textContent = clean;
+        if (NAME_NOTES[n]) tag.append(el("span", { class: "muted", text: " · " + NAME_NOTES[n] }));
+        tags.append(tag);
+      }
+      wrap.append(el("div", { class: "group" }, el("h3", { text: group }), tags));
+    }
+    if (!shown) wrap.append(el("p", { class: "empty", text: "\"" + $("decQ").value.trim() + "\" isn't on this list. Words ending in -ose, or containing syrup, nectar, malt, juice concentrate or cane, are almost always sugar." }));
+    $("decCount").textContent = q ? shown + " of " + total : total + " names";
+  }
+
+  // ---------- Chips ----------
+  function chipGroup(box, get, set) {
+    box.textContent = "";
+    for (const [k, lab] of TRIGGERS) box.append(el("button", { type: "button", class: "chip", "aria-pressed": String(get() === k), text: lab, onclick: () => { set(get() === k ? null : k); chipGroup(box, get, set); } }));
+  }
+
+  // ---------- Sheets ----------
+  let lastFocus = null;
+  function openSheet(id, focusId) { lastFocus = document.activeElement; $(id).hidden = false; document.body.style.overflow = "hidden"; setTimeout(() => { const f = $(focusId); if (f) f.focus(); }, 30); }
+  function closeSheet(id) { $(id).hidden = true; document.body.style.overflow = ""; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+
+  // SOS
+  const SOS_LEN = 15 * 60e3;
+  let sos = { startedAt: 0, elapsedBefore: 0, paused: false, trigger: null, timer: 0 };
+  function sosElapsed() { return sos.elapsedBefore + (sos.paused ? 0 : Date.now() - sos.startedAt); }
+  function sosTick() {
+    const left = Math.max(0, SOS_LEN - sosElapsed());
+    $("sosTime").textContent = pad(Math.floor(left / 6e4)) + ":" + pad(Math.floor(left % 6e4 / 1e3));
+    const phase = (sosElapsed() / 1000) % 10;
+    $("sosCue").textContent = left === 0 ? "Time's up. How do you feel?" : sos.paused ? "Paused" : phase < 4 ? "Breathe in" : "Breathe out";
+    if (left === 0) clearInterval(sos.timer);
+  }
+  function openSos(quick) {
+    sos = { startedAt: Date.now(), elapsedBefore: 0, paused: !!quick, trigger: null, timer: 0 };
+    $("sosTitle").textContent = quick ? "Log a craving" : "Ride it out";
+    $("sosLead").hidden = !!quick;
+    $("sosPause").textContent = quick ? "Start 15-minute timer" : "Pause timer";
+    $("sosInt").value = 6; $("sosIntV").textContent = "6 / 10";
+    $("sosLoseNote").hidden = true;
+    const reasons = S.reasons;
+    $("sosReason").hidden = !reasons.length;
+    if (reasons.length) $("sosReasonText").textContent = reasons[Math.floor(Math.random() * reasons.length)];
+    const sw = $("swaps"); sw.textContent = "";
+    SWAPS.forEach((s, i) => sw.append(el("li", null, el("label", { for: "sw" + i }, el("input", { type: "checkbox", id: "sw" + i }), el("span", { text: s })))));
+    chipGroup($("sosTrig"), () => sos.trigger, (v) => { sos.trigger = v; });
+    sosTick();
+    sos.timer = setInterval(sosTick, 250);
+    openSheet("sosScrim", quick ? "sosInt" : "sosWin");
+  }
+  function closeSos() { clearInterval(sos.timer); closeSheet("sosScrim"); }
+  $("sosPause").addEventListener("click", () => {
+    if (sos.paused) { sos.startedAt = Date.now(); sos.paused = false; $("sosPause").textContent = "Pause timer"; $("sosLead").hidden = false; }
+    else { sos.elapsedBefore = sosElapsed(); sos.paused = true; $("sosPause").textContent = "Resume timer"; }
+    sosTick();
+  });
+  $("sosInt").addEventListener("input", (e) => { $("sosIntV").textContent = e.target.value + " / 10"; });
+  $("sosWin").addEventListener("click", () => {
+    S.cravings.push({ t: Date.now(), intensity: +$("sosInt").value, trigger: sos.trigger, outcome: "resisted" });
+    if (S.cravings.length > 2000) S.cravings.splice(0, S.cravings.length - 2000);
+    commit(); closeSos();
+    const n = S.cravings.filter(c => c.outcome === "resisted").length;
+    toast(n === 1 ? "First craving beaten. Logged." : n + " cravings beaten. Logged.");
+  });
+  let loseArmed = false;
+  $("sosLose").addEventListener("click", () => {
+    if (!loseArmed) { loseArmed = true; $("sosLoseNote").hidden = false; $("sosLose").textContent = "Confirm: I gave in"; setTimeout(() => { loseArmed = false; $("sosLose").textContent = "I gave in"; }, 6000); return; }
+    loseArmed = false; $("sosLose").textContent = "I gave in";
+    const t = Date.now();
+    S.cravings.push({ t, intensity: +$("sosInt").value, trigger: sos.trigger, outcome: "gave" });
+    S.slips.push({ t, trigger: sos.trigger, note: "", fromCraving: true });
+    commit(); closeSos();
+    toast("Logged. Streak restarted. Look at the trigger, not at yourself.");
+  });
+  $("sosClose").addEventListener("click", closeSos);
+  $("openSos").addEventListener("click", () => openSos(false));
+  $("quickLog").addEventListener("click", () => openSos(true));
+
+  // Slip
+  let slipTrig = null;
+  function openSlip() {
+    slipTrig = null;
+    $("slipWhen").value = toLocalInput(Date.now());
+    $("slipNote").value = ""; $("slipErr").hidden = true;
+    chipGroup($("slipTrig"), () => slipTrig, (v) => { slipTrig = v; });
+    openSheet("slipScrim", "slipWhen");
+  }
+  $("openSlip").addEventListener("click", openSlip);
+  $("slipClose").addEventListener("click", () => closeSheet("slipScrim"));
+  $("slipGo").addEventListener("click", () => {
+    const t = fromLocalInput($("slipWhen").value);
+    const err = $("slipErr");
+    if (!isFinite(t)) { err.textContent = "Enter the date and time you had sugar."; err.hidden = false; return; }
+    if (t > Date.now() + 60e3) { err.textContent = "That time is in the future. Pick a time up to now."; err.hidden = false; return; }
+    if (t < S.start) { err.textContent = "That's before your streak began (" + fmtWhen(S.start) + "). Change the start time in Settings instead."; err.hidden = false; return; }
+    S.slips.push({ t: Math.min(t, Date.now()), trigger: slipTrig, note: $("slipNote").value.trim().slice(0, 120) });
+    S.slips.sort((a, b) => a.t - b.t);
+    commit(); closeSheet("slipScrim");
+    toast("Slip logged. New streak starts now.");
+  });
+
+  // Close sheets on scrim click / Escape
+  for (const id of ["sosScrim", "slipScrim"]) $(id).addEventListener("click", (e) => { if (e.target === e.currentTarget) id === "sosScrim" ? closeSos() : closeSheet(id); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!$("sosScrim").hidden) closeSos(); else if (!$("slipScrim").hidden) closeSheet("slipScrim");
+  });
+
+  // Setup
+  function readMoney(gramsId, spendId, curId, errEl) {
+    const g = parseFloat($(gramsId).value), sp = parseFloat($(spendId).value), cur = $(curId).value.trim().slice(0, 4);
+    if (!isFinite(g) || g < 0 || g > 1000) { errEl.textContent = "Enter grams of sugar per day between 0 and 1000."; errEl.hidden = false; return null; }
+    if (!isFinite(sp) || sp < 0 || sp > 10000) { errEl.textContent = "Enter a daily spend between 0 and 10,000."; errEl.hidden = false; return null; }
+    return { grams: g, spend: sp, cur };
+  }
+  $("setupGo").addEventListener("click", () => {
+    const err = $("setupErr"); err.hidden = true;
+    const t = fromLocalInput($("setupStart").value);
+    if (!isFinite(t)) { err.textContent = "Enter when you last had sugar."; err.hidden = false; return; }
+    if (t > Date.now() + 60e3) { err.textContent = "That time is in the future. Start from now or earlier."; err.hidden = false; return; }
+    const m = readMoney("setupGrams", "setupSpend", "setupCur", err); if (!m) return;
+    S.start = Math.min(t, Date.now()); S.settings = m;
+    commit();
+    toast("Streak started. Set up your reasons below.");
+  });
+
+  // Reasons
+  function addReason() {
+    const v = $("reasonIn").value.trim();
+    if (!v) return;
+    if (S.reasons.length >= 20) { toast("Keep it to 20 reasons. Remove one first."); return; }
+    S.reasons.push(v.slice(0, 140)); $("reasonIn").value = ""; commit();
+  }
+  $("reasonAdd").addEventListener("click", addReason);
+  $("reasonIn").addEventListener("keydown", (e) => { if (e.key === "Enter") addReason(); });
+
+  // Settings
+  $("sSave").addEventListener("click", () => {
+    const err = $("sErr"); err.hidden = true;
+    const t = fromLocalInput($("sStart").value);
+    if (!isFinite(t) || t > Date.now()) { err.textContent = "Streak start must be a valid time, now or earlier."; err.hidden = false; return; }
+    const m = readMoney("sGrams", "sSpend", "sCur", err); if (!m) return;
+    const dropped = S.slips.filter(s => s.t < t).length;
+    S.start = t; S.settings = m; S.slips = S.slips.filter(s => s.t >= t);
+    commit();
+    $("settings").open = false;
+    toast(dropped ? "Saved. Removed " + dropped + " slip" + (dropped === 1 ? "" : "s") + " from before the new start." : "Settings saved.");
+  });
+  let resetArmed = 0;
+  $("sReset").addEventListener("click", () => {
+    const b = $("sReset");
+    if (!resetArmed) { b.classList.add("armed"); b.textContent = "Tap again to erase everything"; resetArmed = setTimeout(() => { resetArmed = 0; b.classList.remove("armed"); b.textContent = "Erase all data"; }, 5000); return; }
+    clearTimeout(resetArmed); resetArmed = 0; b.classList.remove("armed"); b.textContent = "Erase all data";
+    S = blank(); $("setupStart").value = ""; commit(); window.scrollTo(0, 0); toast("All data erased.");
+  });
+
+  $("decQ").addEventListener("input", renderNames);
+
+  // ---------- Boot ----------
+  setStatus();
+  render();
+  renderNames();
+  let lastDay = dayKey(Date.now()), lastMin = Math.floor(Date.now() / 6e4);
+  setInterval(() => {
+    tick();
+    const now = Date.now(), m = Math.floor(now / 6e4);
+    if (m !== lastMin) { lastMin = m; if (S.start !== null) renderMilestone(); }
+    if (dayKey(now) !== lastDay) { lastDay = dayKey(now); render(); }
+  }, 1000);
+  connect();
+})();
+</script>
