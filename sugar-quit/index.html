@@ -89,7 +89,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 /* Calendar */
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .cal .dow { font-size: .7rem; text-align: center; color: var(--muted); font-weight: 600; }
-.day { aspect-ratio: 1; max-width: 100%; border-radius: 9px; display: grid; place-items: center; font-size: .8rem; font-variant-numeric: tabular-nums; color: var(--muted); border: 1px solid transparent; }
+.day { aspect-ratio: 1; max-width: 100%; border-radius: 9px; display: grid; place-items: center; font-family: inherit; font-size: .8rem; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); border: 1px solid transparent; background: transparent; padding: 0; }
+button.day:hover { box-shadow: inset 0 0 0 2px var(--line); }
+button.day.slip:hover { box-shadow: inset 0 0 0 2px var(--bad); }
+button.day.clean:hover { box-shadow: inset 0 0 0 2px var(--good); }
 .day.clean { background: var(--good-soft); color: var(--good); font-weight: 600; }
 .day.slip { background: var(--bad-soft); color: var(--bad); font-weight: 600; }
 .day.start { border: 1px dashed var(--muted); color: var(--ink); }
@@ -173,7 +176,7 @@ details.settings .panel { margin-top: 10px; }
   padding-block: 18px calc(24px + env(safe-area-inset-bottom, 0px));
   padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
   display: grid; gap: 18px; animation: up .25s ease-out; }
-@keyframes up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+@keyframes up { from { transform: translateY(24px); } to { transform: none; } }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .sheet-head h2 { font-size: 1.5rem; }
 .breathe { display: grid; place-items: center; gap: 10px; padding: 8px 0; }
@@ -268,6 +271,7 @@ footer { font-size: .78rem; color: var(--muted); display: grid; gap: 6px; }
   <section id="calSec" hidden>
     <div class="sec-head"><h2>Last five weeks</h2><span class="muted small" id="calSum"></span></div>
     <div class="cal" id="cal"></div>
+    <p class="muted small">Forgot to log sugar? Tap the day it happened. Tap a red day to see or remove what's logged.</p>
     <div class="legend">
       <span><i style="background:var(--good-soft);border:1px solid var(--good)"></i>Sugar-free</span>
       <span><i style="background:var(--bad-soft);border:1px solid var(--bad)"></i>Had sugar</span>
@@ -394,8 +398,9 @@ footer { font-size: .78rem; color: var(--muted); display: grid; gap: 6px; }
 <div class="scrim" id="slipScrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="slipTitle">
     <div class="sheet-head"><h2 id="slipTitle">Log a slip</h2><button type="button" class="x" id="slipClose" aria-label="Close">Close</button></div>
-    <p class="muted">One slip doesn't erase what you've built. Logging it honestly is how you find the pattern. Your streak restarts from this time.</p>
-    <label class="f" for="slipWhen">When
+    <p class="muted" id="slipLead"></p>
+    <div id="slipExisting" style="display:grid;gap:8px" hidden></div>
+    <label class="f" for="slipWhen">When it happened <span class="hint">Set an earlier date and time if you forgot to log it</span>
       <input type="datetime-local" id="slipWhen">
     </label>
     <div style="display:grid;gap:8px">
@@ -406,7 +411,7 @@ footer { font-size: .78rem; color: var(--muted); display: grid; gap: 6px; }
       <input type="text" id="slipNote" maxlength="120" placeholder="e.g. two biscuits with coffee">
     </label>
     <p class="err" id="slipErr" hidden></p>
-    <button type="button" class="primary" id="slipGo">Log slip and restart streak</button>
+    <button type="button" class="primary" id="slipGo">Log slip</button>
   </div>
 </div>
 
@@ -656,7 +661,10 @@ footer { font-size: .78rem; color: var(--muted); display: grid; gap: 6px; }
       const date = new Date(d);
       const label = date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) + ": " +
         ({ clean: "sugar-free", slip: "had sugar", start: "day zero", today: "today", "today slip": "today, had sugar", future: "upcoming", none: "before you started" })[cls];
-      cal.append(el("div", { class: "day " + cls, text: String(date.getDate()), title: label, "aria-label": label }));
+      const tappable = cls !== "none" && cls !== "future";
+      cal.append(tappable
+        ? el("button", { type: "button", class: "day " + cls, text: String(date.getDate()), title: label + ". Tap to log sugar on this day.", "aria-label": label + ". Log sugar on this day", onclick: () => openSlip(d) })
+        : el("div", { class: "day " + cls, text: String(date.getDate()), title: label, "aria-label": label }));
     }
     $("calSum").textContent = clean + " sugar-free · " + slip + " with sugar";
     $("stClean").textContent = fmtNum(cleanDays(today, slipDays));
@@ -818,15 +826,53 @@ footer { font-size: .78rem; color: var(--muted); display: grid; gap: 6px; }
   $("quickLog").addEventListener("click", () => openSos(true));
 
   // Slip
-  let slipTrig = null;
-  function openSlip() {
-    slipTrig = null;
-    $("slipWhen").value = toLocalInput(Date.now());
+  let slipTrig = null, slipDay = null, removeArmed = -1, removeTimer = 0;
+  // dayMs: a past calendar day the person tapped, or null for "right now"
+  function openSlip(dayMs) {
+    slipTrig = null; slipDay = dayMs; removeArmed = -1;
+    const now = Date.now(), today = startOfDay(now);
+    let t = now;
+    if (dayMs !== null && dayMs !== today) {
+      t = dayMs + 12 * 36e5; // default to midday; the person can adjust the time
+      if (dayMs === startOfDay(S.start)) t = Math.min(Math.max(t, S.start + 60e3), addDays(dayMs, 1) - 60e3);
+    }
+    const past = dayMs !== null && dayMs !== today;
+    $("slipTitle").textContent = past ? "Had sugar on " + new Date(dayMs).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "Log a slip";
+    $("slipLead").textContent = past
+      ? "Set roughly when it happened. If it's your most recent slip, your streak counts from that time. Older slips only change your history and best streak."
+      : "One slip doesn't erase what you've built. Logging it honestly is how you find the pattern. Your streak restarts from this time.";
+    $("slipWhen").value = toLocalInput(t);
     $("slipNote").value = ""; $("slipErr").hidden = true;
     chipGroup($("slipTrig"), () => slipTrig, (v) => { slipTrig = v; });
+    renderSlipExisting();
     openSheet("slipScrim", "slipWhen");
   }
-  $("openSlip").addEventListener("click", openSlip);
+  function renderSlipExisting() {
+    const box = $("slipExisting"); box.textContent = "";
+    const key = slipDay === null ? null : dayKey(slipDay);
+    const list = key === null ? [] : S.slips.map((s, i) => [s, i]).filter(([s]) => dayKey(s.t) === key);
+    box.hidden = !list.length;
+    if (!list.length) return;
+    box.append(el("span", { class: "eyebrow", text: "Already logged this day" }));
+    const ul = el("ul", { class: "log", style: "margin:0;padding:0" });
+    for (const [s, i] of list) {
+      const armed = removeArmed === i;
+      ul.append(el("li", null,
+        el("span", { class: "pill no", text: s.fromCraving ? "Gave in" : "Slip" }),
+        el("span", { class: "what", text: [new Date(s.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }), TRIG[s.trigger], s.note].filter(Boolean).join(" · ") }),
+        el("button", { type: "button", class: "x" + (armed ? " danger armed" : ""), text: armed ? "Confirm" : "Remove", onclick: () => {
+          clearTimeout(removeTimer);
+          if (!armed) { removeArmed = i; renderSlipExisting(); removeTimer = setTimeout(() => { removeArmed = -1; renderSlipExisting(); }, 5000); return; }
+          removeArmed = -1;
+          const [gone] = S.slips.splice(i, 1);
+          if (gone.fromCraving) { const ci = S.cravings.findIndex(c => c.t === gone.t && c.outcome === "gave"); if (ci > -1) S.cravings.splice(ci, 1); }
+          commit(); renderSlipExisting();
+          toast("Slip removed. Streak recalculated.");
+        } })));
+    }
+    box.append(ul);
+  }
+  $("openSlip").addEventListener("click", () => openSlip(null));
   $("slipClose").addEventListener("click", () => closeSheet("slipScrim"));
   $("slipGo").addEventListener("click", () => {
     const t = fromLocalInput($("slipWhen").value);
@@ -834,10 +880,14 @@ footer { font-size: .78rem; color: var(--muted); display: grid; gap: 6px; }
     if (!isFinite(t)) { err.textContent = "Enter the date and time you had sugar."; err.hidden = false; return; }
     if (t > Date.now() + 60e3) { err.textContent = "That time is in the future. Pick a time up to now."; err.hidden = false; return; }
     if (t < S.start) { err.textContent = "That's before your streak began (" + fmtWhen(S.start) + "). Change the start time in Settings instead."; err.hidden = false; return; }
-    S.slips.push({ t: Math.min(t, Date.now()), trigger: slipTrig, note: $("slipNote").value.trim().slice(0, 120) });
+    const when = Math.min(t, Date.now());
+    const resets = when >= streakStart();
+    S.slips.push({ t: when, trigger: slipTrig, note: $("slipNote").value.trim().slice(0, 120) });
     S.slips.sort((a, b) => a.t - b.t);
     commit(); closeSheet("slipScrim");
-    toast("Slip logged. New streak starts now.");
+    toast(!resets ? "Logged for " + fmtWhen(when) + ". Your current streak isn't affected."
+      : Date.now() - when < 5 * 60e3 ? "Slip logged. New streak starts now."
+      : "Logged for " + fmtWhen(when) + ". Streak now counts from then.");
   });
 
   // Close sheets on scrim click / Escape
