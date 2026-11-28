@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Contador por Foto</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Cuenta objetos en una foto: monedas, pastillas, tornillos, semillas… Todo se procesa en tu dispositivo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Concepto: instrumento de laboratorio. A la izquierda la "platina" con la foto;
+   a la derecha la lectura del contador y los ajustes, como un panel de equipo. */
+:root {
+  --bg: #eef1f3;
+  --surface: #ffffff;
+  --ink: #15212b;
+  --muted: #5a6875;
+  --line: #d3dae0;
+  --accent: #0d6b68;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcefed;
+  --stage: #dfe4e8;
+  --danger: #b3261e;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 10px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1418; --surface: #161e24; --ink: #e4ebf0; --muted: #94a3ae; --line: #2a353e;
+    --accent: #45bdb5; --accent-ink: #062523; --accent-soft: #173533; --stage: #0a0f12; --danger: #ff8a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1418; --surface: #161e24; --ink: #e4ebf0; --muted: #94a3ae; --line: #2a353e;
+  --accent: #45bdb5; --accent-ink: #062523; --accent-soft: #173533; --stage: #0a0f12; --danger: #ff8a80;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 15px/1.5 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 32px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+header.top h1 { margin: 0; font-size: 1.6rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+header.top p { margin: 4px 0 0; color: var(--muted); max-width: 60ch; }
+.load { display: flex; flex-wrap: wrap; gap: 8px; }
+
+button, .btn {
+  font: inherit; font-weight: 500; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 0 16px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
+button:hover, .btn:hover { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.07); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn svg, button svg { width: 18px; height: 18px; flex: none; }
+input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.layout { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "stage readout" "stage controls"; align-items: start; }
+.stage { grid-area: stage; min-width: 0; display: grid; gap: 10px; }
+.readout { grid-area: readout; }
+.controls { grid-area: controls; }
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "readout" "stage" "controls"; }
+}
+
+/* Platina */
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.toolbar .group { display: flex; gap: 6px; align-items: center; }
+.view-seg { min-width: 200px; }
+@media (max-width: 560px) {
+  .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .view-seg { min-width: 0; grid-column: 1; grid-row: 1; }
+  .toolbar .zoom { grid-column: 2; grid-row: 1; }
+  .toolbar .edits { grid-column: 1 / -1; grid-row: 2; }
+  .toolbar .edits button { flex: 1; }
+}
+.toolbar button { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.zoom-val { font-family: var(--font-data); font-size: 13px; min-width: 4.5ch; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.viewport {
+  position: relative; background: var(--stage); border-radius: var(--radius);
+  overflow: auto; max-height: min(78vh, 900px); min-height: 220px;
+  overscroll-behavior: contain; touch-action: pan-x pan-y pinch-zoom;
+}
+.viewport canvas { display: block; cursor: crosshair; margin: 0 auto; }
+.viewport.drop { outline: 3px dashed var(--accent); outline-offset: -6px; }
+.busy {
+  position: absolute; inset: 12px auto auto 12px; padding: 6px 12px; border-radius: 999px;
+  background: rgba(10, 16, 20, .78); color: #fff; font-size: 13px; pointer-events: none;
+}
+.hint { margin: 0; color: var(--muted); font-size: 14px; }
+.hint b { color: var(--ink); font-weight: 500; }
+
+/* Lectura */
+.readout { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; display: grid; gap: 6px; }
+.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
+.count-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.count { font-family: var(--font-data); font-weight: 600; font-size: clamp(3.2rem, 9vw, 4.6rem); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.count-unit { font-size: 1.1rem; color: var(--muted); }
+.breakdown { font-family: var(--font-data); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.source { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.source .tag { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; padding: 1px 7px; border-radius: 4px; background: var(--accent-soft); color: var(--ink); margin-right: 6px; }
+.readout .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.readout .actions button { min-height: 36px; font-size: 14px; padding: 0 12px; }
+
+/* Ajustes */
+.controls { display: grid; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
+.controls h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.field { display: grid; gap: 6px; }
+.field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.field label, .field .label { font-weight: 500; font-size: 14px; }
+.field output { font-family: var(--font-data); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.field small { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 8px; padding: 3px; gap: 3px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { text-align: center; padding: 7px 4px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--muted); }
+.seg input:checked + label { background: var(--accent); color: var(--accent-ink); }
+.seg input:focus-visible + label { outline: 3px solid var(--accent); outline-offset: 1px; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; height: 28px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+details.tips { border-top: 1px solid var(--line); padding-top: 12px; }
+details.tips summary { cursor: pointer; font-weight: 500; font-size: 14px; }
+details.tips ul { margin: 8px 0 0; padding-left: 1.1em; color: var(--muted); font-size: 14px; display: grid; gap: 4px; }
+.error { color: var(--danger); font-size: 14px; margin: 0; }
+.privacy { color: var(--muted); font-size: 13px; margin: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Contador por Foto</h1>
+      <p>Haz una foto de monedas, pastillas, tornillos o semillas y obtén el recuento al momento. Corrige tocando la imagen.</p>
+    </div>
+    <div class="load">
+      <label class="btn primary" for="camera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        Tomar foto
+      </label>
+      <input id="camera" type="file" accept="image/*" capture="environment">
+      <label class="btn" for="file">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>
+        Elegir imagen
+      </label>
+      <input id="file" type="file" accept="image/*">
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="readout" aria-label="Resultado">
+      <span class="eyebrow">Recuento</span>
+      <div class="count-row">
+        <span class="count" id="count" aria-live="polite">–</span>
+        <span class="count-unit" id="count-unit">objetos</span>
+      </div>
+      <div class="breakdown" id="breakdown">&nbsp;</div>
+      <div class="source" id="source"></div>
+      <p class="error" id="error" hidden></p>
+      <div class="actions">
+        <button id="copy" type="button">Copiar resultado</button>
+        <button id="download" type="button">Guardar imagen</button>
+      </div>
+    </section>
+
+    <section class="stage" aria-label="Foto">
+      <div class="toolbar">
+        <div class="seg view-seg" role="radiogroup" aria-label="Vista">
+          <input type="radio" name="view" id="view-photo" value="photo" checked><label for="view-photo">Foto</label>
+          <input type="radio" name="view" id="view-detect" value="detect"><label for="view-detect">Detección</label>
+        </div>
+        <div class="group edits">
+          <button id="undo" type="button" title="Deshacer (Ctrl+Z)" disabled>Deshacer</button>
+          <button id="reset-edits" type="button" disabled>Quitar correcciones</button>
+        </div>
+        <div class="group zoom" aria-label="Zoom">
+          <button id="zoom-out" type="button" aria-label="Alejar">−</button>
+          <span class="zoom-val" id="zoom-val">100%</span>
+          <button id="zoom-in" type="button" aria-label="Acercar">+</button>
+        </div>
+      </div>
+      <div class="viewport" id="viewport">
+        <canvas id="canvas" tabindex="0" aria-label="Foto con los objetos detectados marcados"></canvas>
+        <div class="busy" id="busy" hidden>Contando…</div>
+      </div>
+      <p class="hint"><b>Toca un marcador</b> para quitarlo si no es un objeto. <b>Toca donde falte uno</b> para añadirlo. También puedes arrastrar o pegar una imagen aquí.</p>
+    </section>
+
+    <section class="controls" aria-label="Ajustes">
+      <h2>Ajustes de detección</h2>
+
+      <div class="field">
+        <span class="label" id="mode-label">Qué contar</span>
+        <div class="seg" role="radiogroup" aria-labelledby="mode-label">
+          <input type="radio" name="mode" id="mode-auto" value="auto" checked><label for="mode-auto">Automático</label>
+          <input type="radio" name="mode" id="mode-dark" value="dark"><label for="mode-dark">Oscuros</label>
+          <input type="radio" name="mode" id="mode-light" value="light"><label for="mode-light">Claros</label>
+        </div>
+        <small>Automático: todo lo que se distingue del fondo. Si los objetos cubren casi toda la foto, elige si son más oscuros o más claros que el fondo.</small>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><label for="sensitivity">Sensibilidad</label><output id="sensitivity-out" for="sensitivity">50</output></div>
+        <input type="range" id="sensitivity" min="0" max="100" value="50">
+        <small>Súbela si faltan objetos poco contrastados; bájala si cuenta manchas o sombras.</small>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><label for="split">Separar objetos pegados</label><output id="split-out" for="split">50</output></div>
+        <input type="range" id="split" min="0" max="100" value="50">
+        <small>Súbela si cuenta dos objetos que se tocan como uno; bájala si parte un objeto en varios. 0 = no separar.</small>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><label for="minsize">Ignorar objetos pequeños</label><output id="minsize-out" for="minsize">20 %</output></div>
+        <input type="range" id="minsize" min="0" max="80" value="20">
+        <small>Descarta lo que mida menos que este porcentaje del tamaño típico (polvo, migas).</small>
+      </div>
+
+      <div class="field">
+        <span class="label" id="detail-label">Resolución de análisis</span>
+        <div class="seg" role="radiogroup" aria-labelledby="detail-label">
+          <input type="radio" name="detail" id="detail-normal" value="1000" checked><label for="detail-normal">Normal</label>
+          <input type="radio" name="detail" id="detail-high" value="1600"><label for="detail-high">Alta</label>
+        </div>
+        <small>Usa Alta para muchos objetos muy pequeños. Es más lenta.</small>
+      </div>
+
+      <label class="check"><input type="checkbox" id="border"> <span>No contar objetos cortados por el borde de la foto</span></label>
+
+      <details class="tips">
+        <summary>Cómo hacer una buena foto</summary>
+        <ul>
+          <li>Fondo liso que contraste con los objetos (folio blanco para cosas oscuras, tela oscura para cosas claras).</li>
+          <li>Foto desde arriba, con luz uniforme y sin sombras duras.</li>
+          <li>Separa los objetos amontonados: si se tapan entre sí no se pueden contar.</li>
+          <li>Que entren todos en la foto, sin cortar ninguno por el borde.</li>
+        </ul>
+      </details>
+      <p class="privacy">La foto se analiza en tu dispositivo; no se sube a ningún servidor.</p>
+    </section>
+  </main>
+</div>
+
+<script src="counter.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
